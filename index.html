@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Association</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:        #14161c;
+    --ink-lift:   #1c1f28;
+    --bone:       #ede7dc;
+    --mist:       #7e8593;
+    --sage:       #9db08e;
+    --sage-dim:   #56604f;
+    --line:       #262a34;
+    --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --util: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+
+  html,body{ height:100%; }
+
+  body{
+    background: var(--ink);
+    background-image: radial-gradient(120% 80% at 50% 38%, #1e222c 0%, #14161c 62%, #101219 100%);
+    color: var(--bone);
+    font-family: var(--util);
+    -webkit-font-smoothing: antialiased;
+    display:flex;
+    flex-direction:column;
+    min-height:100svh;
+    overflow:hidden;
+  }
+
+  /* ---------- top bar ---------- */
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    gap:1rem;
+    padding: clamp(1rem,3vw,1.75rem) clamp(1rem,4vw,2.5rem);
+    font-size:.6875rem;
+    letter-spacing:.22em;
+    text-transform:uppercase;
+    color:var(--mist);
+  }
+  header .count{ color:var(--sage-dim); font-variant-numeric:tabular-nums; letter-spacing:.14em; }
+
+  /* ---------- stage ---------- */
+  main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:0 1.25rem;
+    min-height:0;
+  }
+
+  .trail{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:.15em;
+    font-family:var(--display);
+    font-size:clamp(1rem,3.2vw,1.6rem);
+    line-height:1.25;
+    color:var(--bone);
+    height:5.2em;
+    justify-content:flex-end;
+    overflow:hidden;
+    user-select:none;
+  }
+  .trail span{ transition:opacity .5s ease; }
+  .trail span:nth-last-child(1){ opacity:.30; }
+  .trail span:nth-last-child(2){ opacity:.14; }
+  .trail span:nth-last-child(3){ opacity:.07; }
+
+  .word{
+    font-family:var(--display);
+    font-size:clamp(3.2rem, 15vw, 10.5rem);
+    line-height:1.02;
+    letter-spacing:-.015em;
+    text-align:center;
+    margin:.12em 0 .18em;
+    word-break:break-word;
+    min-height:1.02em;
+  }
+  .word.enter{ animation:rise .62s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes rise{
+    from{ opacity:0; transform:translateY(.22em); filter:blur(6px); }
+    to{ opacity:1; transform:none; filter:blur(0); }
+  }
+
+  .word.idle{
+    font-size:clamp(1.5rem,5vw,2.6rem);
+    font-style:italic;
+    color:var(--mist);
+  }
+
+  /* the breath line — refills once per word */
+  .breath{
+    width:min(520px, 78vw);
+    height:1px;
+    background:var(--line);
+    position:relative;
+    margin-top:.5rem;
+  }
+  .breath i{
+    position:absolute; inset:0 auto 0 0;
+    width:0%;
+    background:linear-gradient(90deg, var(--sage-dim), var(--sage));
+    display:block;
+  }
+  .breath b{
+    position:absolute; top:50%; left:0;
+    width:5px; height:5px; margin:-2.5px 0 0 -2.5px;
+    border-radius:50%;
+    background:var(--sage);
+    opacity:0;
+    transition:opacity .3s;
+  }
+  body.playing .breath b{ opacity:1; }
+
+  /* ---------- controls ---------- */
+  footer{
+    padding: clamp(1rem,3vw,2rem) clamp(1rem,4vw,2.5rem) clamp(1.5rem,4vw,2.5rem);
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:center;
+    gap:.55rem 1.1rem;
+  }
+
+  button{
+    font:inherit;
+    font-size:.6875rem;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--bone);
+    background:transparent;
+    border:1px solid var(--line);
+    border-radius:999px;
+    padding:.7em 1.35em;
+    cursor:pointer;
+    transition:border-color .2s, color .2s, background .2s, opacity .2s;
+  }
+  button:hover{ border-color:var(--sage-dim); color:var(--sage); }
+  button[aria-pressed="true"], button.live{
+    border-color:var(--sage-dim);
+    color:var(--sage);
+    background:rgba(157,176,142,.07);
+  }
+  button:disabled{ opacity:.3; cursor:default; }
+  button:disabled:hover{ border-color:var(--line); color:var(--bone); }
+  :focus-visible{ outline:2px solid var(--sage); outline-offset:3px; }
+
+  .pace{
+    display:flex; align-items:center; gap:.7rem;
+    font-size:.6875rem; letter-spacing:.18em; text-transform:uppercase; color:var(--mist);
+  }
+  .pace output{ color:var(--sage); font-variant-numeric:tabular-nums; letter-spacing:.08em; min-width:3.2em; }
+
+  input[type=range]{
+    -webkit-appearance:none; appearance:none;
+    width:clamp(90px,18vw,150px); height:1px; background:var(--line); cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:11px; height:11px; border-radius:50%;
+    background:var(--bone); border:none; cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:11px; height:11px; border-radius:50%; background:var(--bone); border:none; cursor:pointer;
+  }
+
+  .hint{
+    text-align:center;
+    font-size:.625rem;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:#454b57;
+    padding-bottom:clamp(.75rem,2vw,1.25rem);
+  }
+
+  @media (max-width:560px){
+    .trail{ height:3.6em; }
+    .hint{ display:none; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .word.enter{ animation:none; }
+    .trail span{ transition:none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span>Free association</span>
+  <span class="count"><span id="pos">000</span> / <span id="total">000</span></span>
+</header>
+
+<main>
+  <div class="trail" id="trail" aria-hidden="true"></div>
+  <div class="word idle" id="word" role="status" aria-live="polite">press play to begin</div>
+  <div class="breath" aria-hidden="true"><i id="fill"></i><b id="dot"></b></div>
+</main>
+
+<footer>
+  <button id="play">Play</button>
+  <button id="pause" disabled>Pause</button>
+  <button id="skip">Skip</button>
+  <button id="voice" aria-pressed="true">Sound on</button>
+  <button id="gender" aria-pressed="true">Male voice</button>
+  <label class="pace">
+    Pace
+    <input id="pace" type="range" min="1" max="15" step="0.5" value="4" aria-label="Seconds between words">
+    <output id="paceOut">4.0 s</output>
+  </label>
+</footer>
+<p class="hint">Space plays or pauses &nbsp;·&nbsp; Right arrow skips ahead &nbsp;·&nbsp; US voice: <span id="voiceName">loading</span></p>
+
+<script>
+/* ------------------------------------------------------------------
+   Word pool — concrete, imageable English words. Function words
+   (a, the, of, as…) are deliberately left out: they give the mind
+   nothing to catch on.
+------------------------------------------------------------------ */
+const RAW = `
+river mountain valley ocean forest desert canyon meadow glacier island beach cliff cave prairie swamp jungle volcano waterfall lagoon reef dune tundra grove orchard shoreline creek pond marsh ridge summit crater oasis quarry hillside plateau delta gorge basin
+rain snow thunder lightning cloud fog mist frost hail breeze storm sunrise sunset twilight dawn dusk rainbow drought monsoon horizon moonlight sunlight shadow eclipse aurora drizzle blizzard humidity thaw
+dog cat horse cow sheep goat pig chicken duck goose rabbit mouse squirrel deer bear wolf fox lion tiger elephant giraffe zebra monkey gorilla whale dolphin shark octopus jellyfish crab lobster shrimp turtle frog snake lizard spider ant bee wasp butterfly moth beetle dragonfly cricket grasshopper worm snail owl eagle hawk sparrow robin crow raven pigeon penguin ostrich flamingo peacock parrot swan heron bat camel donkey moose elk otter beaver badger hedgehog raccoon skunk kangaroo koala panda leopard cheetah rhino hippo seal walrus falcon vulture salmon trout eel starfish coral hive nest burrow herd flock swarm antler hoof paw claw fang whisker mane tail wing beak scale fin gill shell cocoon
+tree flower rose tulip daisy sunflower orchid lily grass moss fern ivy vine bamboo cactus oak pine maple willow birch cedar palm apple orange lemon banana grape cherry peach pear plum berry strawberry blueberry raspberry melon pumpkin mushroom clover thistle seed root leaf branch trunk bark petal thorn pollen sprout blossom acorn pinecone hedge shrub reed lichen bulb stem
+bread butter cheese milk egg rice pasta noodle soup salad sandwich pizza pancake waffle cereal honey sugar salt pepper garlic onion potato tomato carrot lettuce cabbage broccoli spinach pea bean corn cucumber radish beet celery ginger cinnamon vanilla chocolate candy cookie cake pie donut pudding custard jam syrup yogurt bacon sausage steak ham dumpling pretzel biscuit porridge stew broth toast crust dough flour yeast vinegar mustard
+water coffee tea juice wine beer cider soda lemonade smoothie cocoa whiskey brandy nectar
+hand finger thumb arm elbow shoulder head hair face eye ear nose mouth lip tooth tongue neck chest heart lung stomach spine hip leg knee ankle foot toe skin bone muscle blood brain nerve pulse breath voice smile frown tear sweat freckle wrinkle eyebrow eyelash wrist fist heel chin cheek jaw throat kidney liver vein knuckle shin rib scalp dimple
+house home room kitchen bedroom bathroom attic basement garage porch balcony hallway stairs door window roof wall floor ceiling chimney fireplace furnace closet cellar garden yard fence gate driveway mailbox threshold banister landing
+table chair sofa couch bed pillow blanket mattress desk shelf cabinet drawer mirror lamp candle clock rug carpet curtain vase basket bucket box crate barrel jar bottle cup mug glass plate bowl spoon fork knife napkin towel soap brush comb razor toothbrush pot pan kettle oven stove fridge sink faucet bathtub shower broom mop ladder hammer nail screw wrench pliers saw drill tape glue rope string chain hook clamp bolt shovel rake hoe wheelbarrow hose sprinkler bucketful cushion doormat
+shirt pants dress skirt coat jacket sweater hoodie scarf hat cap glove mitten sock shoe boot sandal sneaker belt tie button zipper pocket collar sleeve hem apron uniform pajamas swimsuit ribbon lace cuff bonnet cloak robe slipper
+car truck bus train bicycle motorcycle scooter airplane helicopter boat ship canoe kayak raft submarine rocket tractor wagon sled skateboard subway taxi ferry ambulance engine wheel tire brake pedal handlebar anchor sail mast oar paddle propeller runway harbor dock bridge tunnel highway railroad station airport caravan trailer
+city town village street road avenue alley sidewalk corner square park plaza market shop store bakery library museum theater cinema restaurant cafe hotel hospital school college bank church temple mosque castle palace tower factory farm barn mill lighthouse prison courthouse stadium zoo aquarium playground carnival circus fair monastery cottage cabin hut igloo tent
+phone computer laptop keyboard screen monitor camera radio television speaker headphone battery cable charger printer scanner robot satellite telescope microscope compass map globe binoculars flashlight lantern generator antenna magnet lens dial switch lever gear spring valve piston filament circuit
+music song melody rhythm drum guitar piano violin flute trumpet saxophone harp banjo cello clarinet accordion tambourine bell whistle horn choir orchestra concert stage ballet painting drawing sketch canvas paint crayon pencil marker chalk ink paper notebook journal book novel poem story letter envelope stamp postcard newspaper magazine comic photograph film sculpture statue pottery quilt mural mosaic collage puppet mask costume
+love hate joy sorrow grief fear anger rage calm peace hope despair envy pride shame guilt courage doubt trust wonder awe delight relief longing regret nostalgia loneliness comfort worry panic surprise curiosity boredom patience jealousy gratitude excitement tenderness dread yearning contentment restlessness
+time memory dream sleep night day morning evening week month year season summer winter spring autumn birthday holiday wedding funeral journey adventure secret promise question answer idea thought reason truth mystery puzzle riddle game rule law justice freedom power money wealth poverty work rest play luck chance destiny magic miracle ghost monster dragon fairy witch wizard giant angel hero villain king queen prince princess knight pirate sailor soldier farmer baker teacher doctor nurse lawyer artist writer dancer singer actor chef driver pilot builder plumber barber gardener hunter shepherd blacksmith carpenter miner weaver potter tailor jester nomad pilgrim
+run walk jump climb swim crawl fly fall slide spin sing shout whisper laugh cry sigh yawn sneeze cough breathe wake think remember forget learn teach read write draw build break fix cut tear fold bend twist push pull lift carry throw catch drop hold squeeze pinch scratch rub wash clean sweep cook bake boil fry melt freeze burn glow shine sparkle flicker fade drift float sink dive swing rock shake tremble stumble wander chase escape hide seek find lose search wait begin finish open close lock knock ring pour spill splash drip grow shrink stretch gallop tiptoe hover linger vanish gather scatter
+bright dark heavy light soft hard smooth rough sharp dull warm cold hot cool wet dry loud quiet fast slow tall short wide narrow deep shallow thick thin empty full dirty new old young ancient fresh stale sweet sour bitter salty spicy sticky slippery fuzzy shiny rusty golden crimson scarlet amber emerald violet indigo turquoise ivory ebony hollow brittle fragile sturdy crooked tangled woven jagged velvety
+red blue green yellow purple pink brown black white gray beige
+wood stone metal iron steel copper brass bronze silver gold plastic rubber cloth wool cotton silk linen leather velvet denim fur feather wax clay sand mud dust ash smoke steam ice coal oil tar concrete brick marble granite crystal diamond pearl opal jade quartz obsidian amethyst charcoal parchment
+key coin necklace bracelet crown doll teddy kite balloon dice card chess domino trophy medal flag banner campfire backpack suitcase wallet purse umbrella cane crutch wheelchair stroller cradle seesaw trampoline hammock pendulum hourglass keyhole padlock harmonica slingshot jigsaw spyglass
+sun moon star planet comet meteor galaxy universe orbit gravity astronaut spaceship constellation nebula asteroid
+circle triangle rectangle spiral arrow line curve angle reflection echo silence noise ripple wave spark ember flame thread knot maze doorway staircase corridor courtyard fountain archway lattice sphere cube prism silhouette outline
+`;
+
+const WORDS = [...new Set(
+  RAW.trim().split(/\s+/).map(w => w.toLowerCase()).filter(w => /^[a-z]{2,}$/.test(w))
+)];
+
+/* ------------------------------------------------------------------ */
+const $ = id => document.getElementById(id);
+const wordEl = $('word'), trailEl = $('trail'), fillEl = $('fill'), dotEl = $('dot');
+const posEl = $('pos'), totalEl = $('total');
+const playBtn = $('play'), pauseBtn = $('pause'), skipBtn = $('skip'), voiceBtn = $('voice');
+const genderBtn = $('gender');
+const voiceName = $('voiceName');
+const paceIn = $('pace'), paceOut = $('paceOut');
+
+let order = [], pos = -1, playing = false, speak = true;
+let interval = 4000, elapsed = 0, last = 0, primed = false;
+const history = [];
+
+function shuffle(list){
+  const a = list.slice();
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---- voice: American English, male by default ---- */
+let chosen = null;
+let wantMale = true;                 // default
+
+// The Web Speech API exposes no gender field, so these are matched by name.
+const US_MALE   = /\b(alex|fred|tom|aaron|nathan|evan|reed|rocko|junior|bruce|ralph|eddy|grandpa|david|mark|guy|christopher|eric|steffan|brandon|andrew|brian|jason|tony|male)\b/i;
+const US_FEMALE = /\b(samantha|ava|allison|susan|zoe|nicky|joelle|noelle|kathy|princess|vicki|victoria|aria|jenny|michelle|ana|zira|eva|sara|emma|flo|sandy|shelley|grandma|female)\b/i;
+// English, but not American.
+const NON_US  = /\b(daniel|kate|serena|oliver|arthur|martha|libby|maisie|ryan|sonia|hazel|george|catherine|karen|james|russell|lee|rishi|veena|isha|moira|fiona|tessa|aoife|emily|roger|british|australia|australian|india|indian|ireland|irish|scotland|scottish|wales|welsh|south\s*africa|new\s*zealand|hong\s*kong|singapore|nigeria)\b|\(uk\)|en[-_]gb|en[-_]au|en[-_]in|en[-_]ie|en[-_]za|en[-_]nz/i;
+
+const lang = v => (v.lang || '').replace('_', '-').toLowerCase();
+
+function rank(v){
+  let s = 0;
+  const male = US_MALE.test(v.name), female = US_FEMALE.test(v.name);
+  if(wantMale){ if(male) s += 8; if(female) s -= 8; }
+  else        { if(female) s += 8; if(male) s -= 8; }
+  if(/natural|neural|premium|enhanced/i.test(v.name)) s += 4;
+  if(v.localService) s += 1;
+  if(/compact|espeak|novelty|whisper|bells|bubbles|zarvox|trinoids|organ|cellos/i.test(v.name)) s -= 6;
+  return s;
+}
+
+function loadVoices(){
+  if(!('speechSynthesis' in window)) return;
+  const all = speechSynthesis.getVoices();
+
+  // Strictly en-US first, then anything English that isn't audibly non-American.
+  let pool = all.filter(v => lang(v).startsWith('en-us') && !NON_US.test(v.name));
+  if(!pool.length) pool = all.filter(v => lang(v).startsWith('en-us'));
+  if(!pool.length) pool = all.filter(v => lang(v).startsWith('en') && !NON_US.test(v.name + ' ' + lang(v)));
+  if(!pool.length) pool = all.filter(v => lang(v).startsWith('en'));
+
+  pool.sort((a, b) => rank(b) - rank(a));
+  chosen = pool[0] || null;
+  paintVoiceName();
+}
+
+function paintVoiceName(){
+  if(!voiceName) return;
+  if(!chosen){ voiceName.textContent = 'system default'; return; }
+  const clean = chosen.name.replace(/\s*[-–—]\s*English.*$/i, '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+  const wanted = wantMale ? US_MALE : US_FEMALE;
+  voiceName.textContent = clean + (wanted.test(chosen.name) ? '' : ' — closest available');
+}
+
+if('speechSynthesis' in window){
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;   // Chrome populates the list asynchronously
+} else {
+  speak = false;
+  voiceBtn.disabled = true;
+  voiceBtn.textContent = 'No sound';
+  voiceBtn.setAttribute('aria-pressed','false');
+  genderBtn.disabled = true;
+}
+
+function say(text){
+  if(!speak || !('speechSynthesis' in window)) return;
+  const utter = () => {
+    const u = new SpeechSynthesisUtterance(text);
+    if(chosen) u.voice = chosen;
+    u.lang = 'en-US';                 // keep American even if the engine substitutes a voice
+    u.rate = 0.92;
+    u.pitch = wantMale ? 0.9 : 1;     // a touch lower when no true male voice is installed
+    speechSynthesis.speak(u);
+  };
+  if(speechSynthesis.speaking || speechSynthesis.pending){
+    speechSynthesis.cancel();
+    setTimeout(utter, 60);            // Chrome drops an utterance queued in the same tick as cancel()
+  } else {
+    utter();
+  }
+}
+
+/* ---- rendering ---- */
+function renderTrail(){
+  const recent = history.slice(-4, -1);      // three words back
+  trailEl.innerHTML = '';
+  recent.forEach(w => {
+    const s = document.createElement('span');
+    s.textContent = w;
+    trailEl.appendChild(s);
+  });
+}
+
+function show(word){
+  wordEl.classList.remove('idle');
+  wordEl.textContent = word;
+  wordEl.classList.remove('enter');
+  void wordEl.offsetWidth;                    // restart the entrance
+  wordEl.classList.add('enter');
+  posEl.textContent = String(pos + 1).padStart(3, '0');
+  renderTrail();
+}
+
+function next(){
+  pos++;
+  if(pos >= order.length){                    // whole list spoken — reshuffle
+    order = shuffle(WORDS);
+    pos = 0;
+  }
+  const w = order[pos];
+  history.push(w);
+  if(history.length > 12) history.shift();
+  show(w);
+  say(w);
+  elapsed = 0;
+  paint(0);
+}
+
+function paint(p){
+  fillEl.style.width = (p * 100) + '%';
+  dotEl.style.left = (p * 100) + '%';
+}
+
+/* ---- clock ---- */
+function tick(now){
+  if(playing){
+    if(!last) last = now;
+    elapsed += now - last;
+    last = now;
+    if(elapsed >= interval) next();
+    else paint(elapsed / interval);
+  } else {
+    last = 0;
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ---- controls ---- */
+function prime(){
+  // Browsers need one utterance inside a real click before timed speech works.
+  if(primed || !('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(' ');
+  u.lang = 'en-US';
+  u.volume = 0;
+  speechSynthesis.speak(u);
+  primed = true;
+}
+
+function play(){
+  prime();
+  playing = true;
+  last = 0;
+  document.body.classList.add('playing');
+  playBtn.classList.add('live');
+  playBtn.disabled = true;
+  pauseBtn.disabled = false;
+  if(pos < 0) next();
+}
+
+function pause(){
+  playing = false;
+  document.body.classList.remove('playing');
+  playBtn.classList.remove('live');
+  playBtn.disabled = false;
+  pauseBtn.disabled = true;
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+}
+
+playBtn.addEventListener('click', play);
+pauseBtn.addEventListener('click', pause);
+skipBtn.addEventListener('click', () => { prime(); next(); });
+
+voiceBtn.addEventListener('click', () => {
+  speak = !speak;
+  voiceBtn.setAttribute('aria-pressed', String(speak));
+  voiceBtn.textContent = speak ? 'Sound on' : 'Sound off';
+  if(!speak && 'speechSynthesis' in window) speechSynthesis.cancel();
+});
+
+genderBtn.addEventListener('click', () => {
+  wantMale = !wantMale;
+  genderBtn.setAttribute('aria-pressed', String(wantMale));
+  genderBtn.textContent = wantMale ? 'Male voice' : 'Female voice';
+  loadVoices();
+  if(pos >= 0) say(order[pos]);        // hear the change straight away
+});
+
+paceIn.addEventListener('input', () => {
+  interval = parseFloat(paceIn.value) * 1000;
+  paceOut.textContent = parseFloat(paceIn.value).toFixed(1) + ' s';
+  if(elapsed > interval) elapsed = interval;
+});
+
+document.addEventListener('keydown', e => {
+  if(e.target.matches('input, button, select')) return;
+  if(e.code === 'Space'){ e.preventDefault(); playing ? pause() : play(); }
+  if(e.code === 'ArrowRight'){ e.preventDefault(); prime(); next(); }
+});
+
+/* ---- start ---- */
+order = shuffle(WORDS);
+totalEl.textContent = String(WORDS.length).padStart(3, '0');
+paint(0);
+</script>
+</body>
+</html>
